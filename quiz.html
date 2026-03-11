@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Government Relations Matrix Quiz</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 950px;
+      margin: 0 auto;
+      padding: 30px 20px 60px;
+      line-height: 1.5;
+      background: #f7f7f9;
+      color: #222;
+    }
+
+    h1 {
+      margin-bottom: 8px;
+    }
+
+    p.intro {
+      margin-top: 0;
+      color: #555;
+    }
+
+    .question {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+
+    .question h3 {
+      margin-top: 0;
+      margin-bottom: 14px;
+      font-size: 18px;
+    }
+
+    .option {
+      display: block;
+      margin: 10px 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .option:hover {
+      background: #f2f5fa;
+    }
+
+    .actions {
+      margin: 24px 0;
+    }
+
+    button {
+      font-size: 16px;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      background: #1f4ea3;
+      color: white;
+      margin-right: 10px;
+    }
+
+    button:hover {
+      background: #173b7d;
+    }
+
+    #result {
+      margin-top: 25px;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 20px;
+      display: none;
+    }
+
+    .summary {
+      margin-bottom: 20px;
+    }
+
+    canvas {
+      display: block;
+      margin-top: 10px;
+      background: #fff;
+      border: 1px solid #ccc;
+      border-radius: 12px;
+      max-width: 100%;
+    }
+
+    .small {
+      font-size: 14px;
+      color: #666;
+    }
+
+    .scores {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .score-box {
+      background: #f5f7fb;
+      border: 1px solid #d8dfeb;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Government Relations Matrix Quiz</h1>
+  <p class="intro">
+    Answer all 10 questions. Your result will be plotted as a point on the matrix, rather than forcing you into a single type.
+  </p>
+
+  <form id="quizForm"></form>
+
+  <div class="actions">
+    <button type="button" onclick="calculateResult()">See Result</button>
+    <button type="button" onclick="resetQuiz()">Reset</button>
+  </div>
+
+  <div id="result">
+    <div class="summary" id="resultText"></div>
+    <canvas id="matrixCanvas" width="500" height="500"></canvas>
+    <div class="scores" id="scoreBreakdown"></div>
+    <p class="small">
+      Scoring note: the visible answer letters are deliberately shuffled from question to question.
+    </p>
+  </div>
+
+  <script>
+    const archetypes = {
+      A: { x: -1, y:  1, name: "Policy Wonk" },
+      B: { x:  1, y:  1, name: "Chief Lobbyist" },
+      C: { x: -1, y: -1, name: "Strategist" },
+      D: { x:  1, y: -1, name: "Ambassador" }
+    };
+
+    const questions = [
+      {
+        text: "When a major policy issue emerges, what is your first instinct?",
+        answers: [
+          { label: "a", text: "Assess the strategic risk, likely scenarios, and wider organisational implications.", type: "C" },
+          { label: "b", text: "Read the detail, understand the text, and identify the substantive implications.", type: "A" },
+          { label: "c", text: "Consider how the organisation should show up publicly and who needs reassurance.", type: "D" },
+          { label: "d", text: "Work out which ministers, advisers, or stakeholders matter most and engage quickly.", type: "B" }
+        ]
+      },
+      {
+        text: "Which compliment best reflects your strongest value in a public affairs team?",
+        answers: [
+          { label: "a", text: "You know exactly who to speak to and when.", type: "B" },
+          { label: "b", text: "You make the organisation credible and trusted in the room.", type: "D" },
+          { label: "c", text: "You always know the policy better than anyone else.", type: "A" },
+          { label: "d", text: "You bring order, shape, and direction to complex issues.", type: "C" }
+        ]
+      },
+      {
+        text: "What kind of task gives you the most energy?",
+        answers: [
+          { label: "a", text: "Representing the organisation in a forum, roundtable, or coalition setting.", type: "D" },
+          { label: "b", text: "Preparing for a high-stakes stakeholder meeting or political conversation.", type: "B" },
+          { label: "c", text: "Designing a long-term influencing plan linked to business priorities.", type: "C" },
+          { label: "d", text: "Dissecting a bill, consultation, or regulatory proposal.", type: "A" }
+        ]
+      },
+      {
+        text: "In a crisis, what role do you naturally play?",
+        answers: [
+          { label: "a", text: "The person who starts making calls and opening doors.", type: "B" },
+          { label: "b", text: "The person who steadies relationships and protects trust.", type: "D" },
+          { label: "c", text: "The person who frames the response and decides the best strategic path.", type: "C" },
+          { label: "d", text: "The person who clarifies what the issue actually means in policy terms.", type: "A" }
+        ]
+      },
+      {
+        text: "What is most likely to frustrate you?",
+        answers: [
+          { label: "a", text: "People making arguments without understanding the substance.", type: "A" },
+          { label: "b", text: "Damaging relationships through poor judgement or tone.", type: "D" },
+          { label: "c", text: "Teams pursuing activity without a coherent strategy.", type: "C" },
+          { label: "d", text: "Missing a political moment because nobody acted quickly enough.", type: "B" }
+        ]
+      },
+      {
+        text: "How do you usually persuade senior colleagues?",
+        answers: [
+          { label: "a", text: "By showing how reputation, trust, and stakeholder confidence are affected.", type: "D" },
+          { label: "b", text: "By linking the issue to risk, opportunity, and organisational goals.", type: "C" },
+          { label: "c", text: "By explaining the political reality and who is moving where.", type: "B" },
+          { label: "d", text: "With evidence, detail, and clear policy analysis.", type: "A" }
+        ]
+      },
+      {
+        text: "Which description sounds most like you in meetings?",
+        answers: [
+          { label: "a", text: "The architect.", type: "C" },
+          { label: "b", text: "The representative.", type: "D" },
+          { label: "c", text: "The subject-matter expert.", type: "A" },
+          { label: "d", text: "The operator.", type: "B" }
+        ]
+      },
+      {
+        text: "What do you rely on most when influencing others?",
+        answers: [
+          { label: "a", text: "Access.", type: "B" },
+          { label: "b", text: "Judgement.", type: "C" },
+          { label: "c", text: "Expertise.", type: "A" },
+          { label: "d", text: "Credibility.", type: "D" }
+        ]
+      },
+      {
+        text: "Which success outcome feels most satisfying?",
+        answers: [
+          { label: "a", text: "Stakeholders came away with greater trust in the organisation.", type: "D" },
+          { label: "b", text: "The organisation moved early and from a position of strength.", type: "C" },
+          { label: "c", text: "The right people heard the case at the right moment.", type: "B" },
+          { label: "d", text: "The policy position is technically robust and hard to challenge.", type: "A" }
+        ]
+      },
+      {
+        text: "If you had to lead with one instinct, which would it be?",
+        answers: [
+          { label: "a", text: "Understand it thoroughly.", type: "A" },
+          { label: "b", text: "Represent it credibly.", type: "D" },
+          { label: "c", text: "Influence it directly.", type: "B" },
+          { label: "d", text: "Position it intelligently.", type: "C" }
+        ]
+      }
+    ];
+
+    const form = document.getElementById("quizForm");
+
+    questions.forEach((q, i) => {
+      const wrapper = document.createElement("div");
+      wrapper.className = "question";
+
+      const title = document.createElement("h3");
+      title.textContent = (i + 1) + ". " + q.text;
+      wrapper.appendChild(title);
+
+      q.answers.forEach((answer) => {
+        const label = document.createElement("label");
+        label.className = "option";
+
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = "q" + i;
+        input.value = answer.type;
+        input.style.marginRight = "10px";
+
+        const text = document.createTextNode(answer.label + ". " + answer.text);
+
+        label.appendChild(input);
+        label.appendChild(text);
+        wrapper.appendChild(label);
+      });
+
+      form.appendChild(wrapper);
+    });
+
+    function calculateResult() {
+      let x = 0;
+      let y = 0;
+      let count = 0;
+      const counts = { A: 0, B: 0, C: 0, D: 0 };
+
+      for (let i = 0; i < questions.length; i++) {
+        const selected = document.querySelector('input[name="q' + i + '"]:checked');
+        if (!selected) {
+          alert("Please answer question " + (i + 1) + " before seeing your result.");
+          return;
+        }
+
+        const type = selected.value;
+        x += archetypes[type].x;
+        y += archetypes[type].y;
+        counts[type]++;
+        count++;
+      }
+
+      const avgX = x / count;
+      const avgY = y / count;
+
+      drawMatrix(avgX, avgY);
+      showResult(avgX, avgY, counts);
+    }
+
+    function showResult(avgX, avgY, counts) {
+      const result = document.getElementById("result");
+      const resultText = document.getElementById("resultText");
+      const scoreBreakdown = document.getElementById("scoreBreakdown");
+
+      result.style.display = "block";
+
+      resultText.innerHTML = `
+        <h2>Your Position on the Matrix</h2>
+        <p><strong>Average X:</strong> ${avgX.toFixed(2)}<br>
+        <strong>Average Y:</strong> ${avgY.toFixed(2)}</p>
+        <p>
+          The closer your point is to a corner, the stronger your tendency toward that style.
+          If your point sits between quadrants, your profile is more mixed.
+        </p>
+      `;
+
+      scoreBreakdown.innerHTML = `
+        <div class="score-box"><strong>Policy Wonk</strong><br>${counts.A} / 10 answers</div>
+        <div class="score-box"><strong>Chief Lobbyist</strong><br>${counts.B} / 10 answers</div>
+        <div class="score-box"><strong>Strategist</strong><br>${counts.C} / 10 answers</div>
+        <div class="score-box"><strong>Ambassador</strong><br>${counts.D} / 10 answers</div>
+      `;
+    }
+
+    function drawMatrix(avgX, avgY) {
+      const canvas = document.getElementById("matrixCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const width = canvas.width;
+      const height = canvas.height;
+      const pad = 50;
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const plotSize = 170;
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Background quadrants
+      ctx.fillStyle = "#efe9ff";
+      ctx.fillRect(pad, pad, centerX - pad, centerY - pad);
+
+      ctx.fillStyle = "#e8edff";
+      ctx.fillRect(centerX, pad, width - pad - centerX, centerY - pad);
+
+      ctx.fillStyle = "#e8f6ff";
+      ctx.fillRect(pad, centerY, centerX - pad, height - pad - centerY);
+
+      ctx.fillStyle = "#eafaf0";
+      ctx.fillRect(centerX, centerY, width - pad - centerX, height - pad - centerY);
+
+      // Outer border
+      ctx.strokeStyle = "#333";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pad, pad, width - 2 * pad, height - 2 * pad);
+
+      // Axis lines
+      ctx.beginPath();
+      ctx.moveTo(centerX, pad);
+      ctx.lineTo(centerX, height - pad);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(pad, centerY);
+      ctx.lineTo(width - pad, centerY);
+      ctx.stroke();
+
+      // Labels
+      ctx.fillStyle = "#222";
+      ctx.font = "bold 18px Arial";
+      ctx.fillText("Policy Wonk", 75, 85);
+      ctx.fillText("Chief Lobbyist", 275, 85);
+      ctx.fillText("Strategist", 95, 425);
+      ctx.fillText("Ambassador", 290, 425);
+
+      ctx.font = "14px Arial";
+      ctx.fillText("Technical / analytical", 70, 35);
+      ctx.fillText("Relational / external", 320, 35);
+      ctx.fillText("Internal / integrative", 55, 485);
+
+      // Plot point
+      const px = centerX + (avgX * plotSize);
+      const py = centerY - (avgY * plotSize);
+
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(20, 20, 20, 0.15)";
+      ctx.arc(px, py, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.fillStyle = "#111";
+      ctx.arc(px, py, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function resetQuiz() {
+      document.getElementById("quizForm").reset();
+      document.getElementById("result").style.display = "none";
+
+      const canvas = document.getElementById("matrixCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  </script>
+</body>
+</html>
